@@ -1,4 +1,7 @@
 {
   "headers": [{ "source": "/(.*)", "headers": [{ "key": "X-Robots-Tag", "value": "noindex, nofollow" }] }],
-  "crons": [{ "path": "/api/keepalive", "schedule": "17 1 * * *" }]
+  "crons": [
+    { "path": "/api/keepalive", "schedule": "17 1 * * *" },
+    { "path": "/api/backup", "schedule": "23 18 * * 6" }
+  ]
 }

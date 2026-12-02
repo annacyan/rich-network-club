@@ -1,0 +1,7 @@
+{
+  "name": "rich-club-student",
+  "private": true,
+  "dependencies": {
+    "@vercel/blob": "latest"
+  }
+}

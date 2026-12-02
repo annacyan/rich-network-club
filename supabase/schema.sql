@@ -276,3 +276,27 @@ revoke execute on function public.is_manager() from anon, public;
 revoke execute on function public.is_member() from anon, public;
 revoke execute on function public.owner_email() from anon, public;
 grant execute on function public.doc_can_read(text), public.doc_can_write(text), public.is_owner(), public.is_staff(), public.is_manager(), public.is_member(), public.owner_email() to authenticated;
+
+-- ---------- 每週備份匯出（只有帶正確密鑰的 Vercel 備份程式能呼叫） ----------
+-- 密鑰存在 private.app_settings 的 backup_token（不放在這個公開檔案裡），
+-- 同一個值設定在 Vercel 專案 rich-club 的環境變數 BACKUP_TOKEN。
+create or replace function public.backup_export(tok text) returns jsonb
+language plpgsql stable security definer set search_path = public, private, auth as $$
+declare want text;
+begin
+  select v into want from private.app_settings where k = 'backup_token';
+  if want is null or length(want) < 32 or tok is distinct from want then
+    raise exception 'forbidden' using errcode = '42501';
+  end if;
+  return jsonb_build_object(
+    'exported_at', now(),
+    'students', coalesce((select jsonb_agg(to_jsonb(s) order by s.created_at) from public.students s), '[]'::jsonb),
+    'accounts', coalesce((select jsonb_agg(jsonb_build_object('id', u.id, 'email', u.email, 'created_at', u.created_at,
+        'email_confirmed_at', u.email_confirmed_at, 'last_sign_in_at', u.last_sign_in_at,
+        'provider', u.raw_app_meta_data->>'provider') order by u.created_at) from auth.users u), '[]'::jsonb),
+    'docs', coalesce((select jsonb_agg(jsonb_build_object('path', d.path, 'data', d.data, 'updated_at', d.updated_at) order by d.path) from public.docs d), '[]'::jsonb),
+    'login_events', coalesce((select jsonb_agg(to_jsonb(e) order by e.id) from public.login_events e), '[]'::jsonb)
+  );
+end $$;
+revoke all on function public.backup_export(text) from public;
+grant execute on function public.backup_export(text) to anon;
